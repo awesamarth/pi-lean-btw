@@ -1,0 +1,13 @@
+{
+  "name": "pi-lean-btw",
+  "version": "0.1.0",
+  "description": "/btw for Pi: ask a side question about the session without adding it to the conversation or stopping the agent. Reuses the session's prompt cache. No tools, no prompt cost.",
+  "type": "module",
+  "license": "MIT",
+  "author": "Samarth Saxena",
+  "repository": { "type": "git", "url": "git+https://github.com/awesamarth/pi-lean-btw.git" },
+  "keywords": ["pi-package", "pi", "pi-extension", "extension", "btw", "side-question"],
+  "pi": { "extensions": ["./src/index.ts"] },
+  "peerDependencies": { "@earendil-works/pi-coding-agent": "*" },
+  "files": ["src", "README.md", "CHANGELOG.md", "LICENSE"]
+}
