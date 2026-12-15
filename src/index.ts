@@ -55,7 +55,12 @@ export default function (pi: ExtensionAPI) {
 					{
 						apiKey: auth.apiKey,
 						headers: auth.headers,
+						// Same session id, so the request hits the session's prompt cache. It must not touch the
+						// main thread's continuation state: no Anthropic message thread, and no reuse of the
+						// session's Codex WebSocket, whose next request continues from its last response.
 						sessionId: ctx.sessionManager.getSessionId(),
+						disableContinuation: true,
+						transport: "sse",
 						reasoning: thinking === "off" ? undefined : thinking,
 						toolChoice: "none",
 						signal: abort.signal,
