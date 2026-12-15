@@ -9,6 +9,23 @@ const INSTRUCTION =
 	"(Side question from the user, answered outside the session: the answer is not saved and the task above keeps running. " +
 	"Answer briefly from what is above. Do not call tools; if something can't be answered from the context, say so.)";
 
+// APIs pi-ai implements itself. They honor disableContinuation, so /btw can share the session id (and its
+// prompt cache). Providers with their own API (e.g. claude-native) may keep per-session state that
+// disableContinuation doesn't cover, so /btw uses a throwaway id there.
+const PI_AI_APIS = new Set([
+	"openai-completions",
+	"mistral-conversations",
+	"openai-responses",
+	"azure-openai-responses",
+	"openai-codex-responses",
+	"anthropic-messages",
+	"bedrock-converse-stream",
+	"google-generative-ai",
+	"google-vertex",
+	"google-interactions",
+	"pi-messages",
+]);
+
 export default function (pi: ExtensionAPI) {
 	let current: AbortController | undefined;
 
@@ -55,7 +72,9 @@ export default function (pi: ExtensionAPI) {
 							// Same session id, so the request hits the session's prompt cache. It must not touch the
 							// main thread's continuation state: no Anthropic message thread, and no reuse of the
 							// session's Codex WebSocket, whose next request continues from its last response.
-							sessionId: ctx.sessionManager.getSessionId(),
+							sessionId: PI_AI_APIS.has(model.api)
+								? ctx.sessionManager.getSessionId()
+								: `${ctx.sessionManager.getSessionId()}-btw-${Date.now()}`,
 							disableContinuation: true,
 							transport: "sse",
 							reasoning: thinking === "off" ? undefined : thinking,
