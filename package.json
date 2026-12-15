@@ -1,6 +1,6 @@
 {
   "name": "pi-lean-btw",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "/btw for Pi: ask a side question about the session without adding it to the conversation or stopping the agent. Reuses the session's prompt cache. No tools, no prompt cost.",
   "type": "module",
   "license": "MIT",

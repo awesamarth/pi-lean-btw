@@ -2,7 +2,6 @@
 // The request is the session's own context (system prompt, tools, messages, tool results) plus the question,
 // so the provider's prompt cache usually covers everything but the question. The answer shows above the
 // editor and stays out of the conversation; it clears on your next message or with /btw on its own.
-import { completeSimple } from "@earendil-works/pi-ai/compat";
 import { buildSessionContext, convertToLlm, type ExtensionAPI, getMarkdownTheme } from "@earendil-works/pi-coding-agent";
 import { Markdown } from "@earendil-works/pi-tui";
 
@@ -43,32 +42,34 @@ export default function (pi: ExtensionAPI) {
 			show("…");
 
 			try {
-				const auth = await ctx.modelRegistry.getApiKeyAndHeaders(model);
-				if (!auth.ok) throw new Error(auth.error);
 				const sm = ctx.sessionManager;
 				const messages = convertToLlm(buildSessionContext(sm.getEntries(), sm.getLeafId()).messages);
 				messages.push({ role: "user", content: [{ type: "text", text: `${question}\n\n${INSTRUCTION}` }], timestamp: Date.now() });
 				const thinking = pi.getThinkingLevel();
-				const reply = await completeSimple(
-					model,
-					{ messages },
-					{
-						apiKey: auth.apiKey,
-						headers: auth.headers,
-						// Same session id, so the request hits the session's prompt cache. It must not touch the
-						// main thread's continuation state: no Anthropic message thread, and no reuse of the
-						// session's Codex WebSocket, whose next request continues from its last response.
-						sessionId: ctx.sessionManager.getSessionId(),
-						disableContinuation: true,
-						transport: "sse",
-						reasoning: thinking === "off" ? undefined : thinking,
-						toolChoice: "none",
-						signal: abort.signal,
-					},
-				);
+				// The registry resolves auth and sees providers registered by extensions (pi-ai/compat does not).
+				const reply = await ctx.modelRegistry
+					.streamSimple(
+						model,
+						{ messages },
+						{
+							// Same session id, so the request hits the session's prompt cache. It must not touch the
+							// main thread's continuation state: no Anthropic message thread, and no reuse of the
+							// session's Codex WebSocket, whose next request continues from its last response.
+							sessionId: ctx.sessionManager.getSessionId(),
+							disableContinuation: true,
+							transport: "sse",
+							reasoning: thinking === "off" ? undefined : thinking,
+							toolChoice: "none",
+							signal: abort.signal,
+						},
+					)
+					.result();
 				if (abort.signal.aborted) return;
 				if (reply.stopReason === "error") throw new Error(reply.errorMessage ?? "request failed");
-				const text = reply.content.flatMap((c: { type: string; text?: string }) => (c.type === "text" && c.text ? [c.text] : [])).join("\n").trim();
+				const text = reply.content
+					.flatMap((c: { type: string; text?: string }) => (c.type === "text" && c.text ? [c.text] : []))
+					.join("\n")
+					.trim();
 				show(text || "(no answer)");
 			} catch (error) {
 				if (!abort.signal.aborted) show(error instanceof Error ? error.message : String(error), "error");
